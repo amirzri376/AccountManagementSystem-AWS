@@ -1,0 +1,39 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: UserService Lambda Functions for Local Development
+
+Resources:
+  ServerlessHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: dev
+
+  UserServiceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: UserService.Lambda::UserService.Lambda.LambdaEntryPoint::FunctionHandlerAsync
+      Runtime: dotnet8
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          ASPNETCORE_ENVIRONMENT: Development
+          AWS_REGION: eu-north-1
+      Events:
+        ApiGateway:
+          Type: Api
+          Properties:
+            Path: /api/users/register
+            Method: POST
+
+Outputs:
+  ServerlessHttpApi:
+    Description: API Gateway endpoint URL for UserService
+    Value: !Ref ServerlessHttpApi
+  UserServiceApiUrl:
+    Description: API Gateway endpoint URL for UserService (HttpApi default stage)
+    Value: !Sub 'https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  UserServiceFunctionArn:
+    Description: UserService Lambda Function ARN
+    Value: !GetAtt UserServiceFunction.Arn

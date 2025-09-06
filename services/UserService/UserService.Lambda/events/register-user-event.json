@@ -1,0 +1,27 @@
+{
+  "httpMethod": "POST",
+  "path": "/api/users/register",
+  "headers": {
+    "Content-Type": "application/json",
+    "User-Agent": "SAM-Local-Test"
+  },
+  "queryStringParameters": null,
+  "pathParameters": null,
+  "stageVariables": null,
+  "body": "{\"username\":\"testuser\",\"email\":\"test@example.com\",\"password\":\"TestPassword123!\"}",
+  "isBase64Encoded": false,
+  "requestContext": {
+    "accountId": "123456789012",
+    "resourceId": "test-resource",
+    "apiId": "test-api",
+    "stage": "test",
+    "requestId": "test-request-id",
+    "identity": {
+      "sourceIp": "127.0.0.1",
+      "userAgent": "SAM-Local-Test"
+    },
+    "resourcePath": "/api/users/register",
+    "httpMethod": "POST",
+    "protocol": "HTTP/1.1"
+  }
+}
