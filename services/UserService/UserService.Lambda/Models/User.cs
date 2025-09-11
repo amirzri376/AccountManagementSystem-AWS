@@ -5,8 +5,8 @@ namespace UserService.Lambda.Models;
 
 /// <summary>
 /// User entity for UserService domain
-/// Contains identity and profile information for OAuth2/OKTA integration
-/// Authentication is handled by OKTA, this stores application-specific data
+/// Contains user profile information and application-specific data
+/// Authentication is handled by AuthService, this stores user profiles
 /// </summary>
 [Table("Users")]
 public class User
@@ -14,11 +14,11 @@ public class User
     [Key]
     public int Id { get; set; }
     
-    // OAuth2/OKTA Integration
-    [Required]
-    [StringLength(100)]
-    [Column(TypeName = "nvarchar(100)")]
-    public string OktaUserId { get; set; } = string.Empty;  // Links to OKTA user
+    /// <summary>
+    /// Reference to the user in AuthService database
+    /// This links UserService to AuthService
+    /// </summary>
+    public int AuthUserId { get; set; }
     
     [Required]
     [StringLength(100)]

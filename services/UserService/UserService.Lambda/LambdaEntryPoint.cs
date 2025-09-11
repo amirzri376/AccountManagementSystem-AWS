@@ -5,9 +5,9 @@ using Microsoft.Extensions.Logging;
 namespace UserService.Lambda;
 
 /// <summary>
-/// ASP.NET Core Lambda entry point for API Gateway
+/// ASP.NET Core Lambda entry point for HTTP API v2 and SNS events
 /// </summary>
-public class LambdaEntryPoint : APIGatewayProxyFunction
+public class LambdaEntryPoint : APIGatewayHttpApiV2ProxyFunction
 {
     /// <summary>
     /// Initialize the ASP.NET Core WebHost with the Startup class.

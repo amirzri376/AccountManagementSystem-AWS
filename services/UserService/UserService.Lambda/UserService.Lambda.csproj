@@ -14,10 +14,15 @@
 
 	<ItemGroup>
 		<!-- Core Lambda packages -->
-		<PackageReference Include="Amazon.Lambda.Core" Version="2.2.0" />
-		<PackageReference Include="Amazon.Lambda.Serialization.SystemTextJson" Version="2.4.1" />
-		<PackageReference Include="Amazon.Lambda.APIGatewayEvents" Version="2.7.0" />
-		<PackageReference Include="Amazon.Lambda.AspNetCoreServer" Version="8.0.0" />
+		<PackageReference Include="Amazon.Lambda.Core" Version="2.7.0" />
+		<PackageReference Include="Amazon.Lambda.Serialization.SystemTextJson" Version="2.4.4" />
+		<PackageReference Include="Amazon.Lambda.APIGatewayEvents" Version="2.7.1" />
+		<PackageReference Include="Amazon.Lambda.SNSEvents" Version="2.1.0" />
+		<PackageReference Include="Amazon.Lambda.AspNetCoreServer" Version="9.2.0" />
+		<PackageReference Include="AWSSDK.Core" Version="3.7.300.11" />
+		<PackageReference Include="AWSSDK.S3" Version="3.7.300.11" />
+		<PackageReference Include="AWSSDK.SimpleNotificationService" Version="3.7.300.11" />
+		<PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
 
 		<!-- Entity Framework for RDS integration -->
 		<PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.0" />
@@ -26,7 +31,6 @@
 		<PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="8.0.0" />
 
 		<!-- AWS SDK for SNS event publishing -->
-		<PackageReference Include="AWSSDK.SimpleNotificationService" Version="3.7.300.11" />
 		<PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="3.7.300" />
 
 		<!-- Okta SDK (not used now, safe to keep) -->
@@ -40,6 +44,10 @@
 
 		<!-- HTTP client factory (required for IHttpClientFactory) -->
 		<PackageReference Include="Microsoft.Extensions.Http" Version="8.0.0" />
+		
+		<!-- JWT token generation for login -->
+		<PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="7.0.3" />
+		<PackageReference Include="Microsoft.IdentityModel.Tokens" Version="7.0.3" />
 
 		<!-- Testing framework -->
 		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />

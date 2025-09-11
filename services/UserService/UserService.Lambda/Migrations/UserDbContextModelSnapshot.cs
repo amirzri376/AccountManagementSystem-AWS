@@ -30,6 +30,9 @@ namespace UserService.Lambda.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("AuthUserId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -54,11 +57,6 @@ namespace UserService.Lambda.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<string>("OktaUserId")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
                     b.Property<string>("ProfilePictureUrl")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -80,10 +78,10 @@ namespace UserService.Lambda.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Email")
+                    b.HasIndex("AuthUserId")
                         .IsUnique();
 
-                    b.HasIndex("OktaUserId")
+                    b.HasIndex("Email")
                         .IsUnique();
 
                     b.HasIndex("Username")

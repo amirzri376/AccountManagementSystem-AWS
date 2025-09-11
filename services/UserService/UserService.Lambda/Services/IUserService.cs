@@ -4,5 +4,7 @@ namespace UserService.Lambda.Services;
 
 public interface IUserService
 {
-    Task<RegisterResponse> RegisterUserAsync(RegisterRequest request);
+    Task HandleUserRegisteredEventAsync(string eventData);
+    Task<bool> UpdateProfilePictureUrlAsync(int userId, string profilePictureUrl);
+    Task<string?> GetProfilePictureUrlAsync(int userId);
 }

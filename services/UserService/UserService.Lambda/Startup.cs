@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Amazon.SimpleNotificationService;
+using Amazon.S3;
 using System.Net.Http.Headers;
 using UserService.Lambda.Data;
 using Amazon;
@@ -41,19 +42,18 @@ public class Startup
                     errorNumbersToAdd: null)),
                 ServiceLifetime.Transient);
 
-            // SNS with AWS credentials
+            // SNS with IAM role (no hardcoded credentials)
             services.AddSingleton<IAmazonSimpleNotificationService>(_ =>
             {
-                var accessKeyId = _configuration["AWS:AccessKeyId"] ?? throw new InvalidOperationException("AWS:AccessKeyId is not configured");
-                var secretAccessKey = _configuration["AWS:SecretAccessKey"] ?? throw new InvalidOperationException("AWS:SecretAccessKey is not configured");
-                var region = Amazon.RegionEndpoint.GetBySystemName(_configuration["AWS:Region"] ?? "us-east-1");
-                
-                var config = new Amazon.SimpleNotificationService.AmazonSimpleNotificationServiceConfig 
-                { 
-                    RegionEndpoint = region 
-                };
-                
-                return new Amazon.SimpleNotificationService.AmazonSimpleNotificationServiceClient(accessKeyId, secretAccessKey, config);
+                // Use IAM role for AWS credentials in Lambda
+                return new Amazon.SimpleNotificationService.AmazonSimpleNotificationServiceClient();
+            });
+
+            // S3 with IAM role (no hardcoded credentials)
+            services.AddSingleton<IAmazonS3>(_ =>
+            {
+                // Use IAM role for AWS credentials in Lambda
+                return new AmazonS3Client();
             });
 
             // Okta HTTP client (real Okta Management API)
@@ -71,6 +71,7 @@ public class Startup
 
             // Register services for controllers
             services.AddTransient<Services.IUserService, Services.UserService>();
+            services.AddTransient<Services.IS3Service, Services.S3Service>();
         }
         catch (Exception ex)
         {

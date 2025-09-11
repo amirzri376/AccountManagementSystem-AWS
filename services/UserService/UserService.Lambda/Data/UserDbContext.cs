@@ -25,7 +25,7 @@ public class UserDbContext : DbContext
             // Unique constraints for business rules (prevents duplicate users/emails)
             entity.HasIndex(e => e.Username).IsUnique();
             entity.HasIndex(e => e.Email).IsUnique();
-            entity.HasIndex(e => e.OktaUserId).IsUnique(); // Each OKTA user maps to one local user
+            entity.HasIndex(e => e.AuthUserId).IsUnique(); // Each AuthService user maps to one UserService user
             
             // Database-level default values
             entity.Property(e => e.CreatedAt)

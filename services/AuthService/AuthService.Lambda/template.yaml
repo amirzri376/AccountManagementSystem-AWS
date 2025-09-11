@@ -1,0 +1,86 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: AuthService Lambda Functions for Local Development
+
+Resources:
+  AuthHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: dev
+      CorsConfiguration:
+        AllowOrigins: ['*']
+        AllowHeaders: ['*']
+        AllowMethods: ['*']
+
+  AuthServiceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: AuthService.Lambda::AuthService.Lambda.LambdaEntryPoint::FunctionHandlerAsync
+      Runtime: dotnet8
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          ASPNETCORE_ENVIRONMENT: Production
+          AWS__SNS__UserEventsTopicArn: arn:aws:sns:eu-north-1:960903839195:user-events-dev
+      Policies:
+        - SNSPublishMessagePolicy:
+            TopicName: user-events-dev
+      Events:
+        RegisterUser:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref AuthHttpApi
+            Path: /auth/register
+            Method: POST
+            PayloadFormatVersion: '2.0'
+        LoginUser:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref AuthHttpApi
+            Path: /auth/login
+            Method: POST
+            PayloadFormatVersion: '2.0'
+        LogoutUser:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref AuthHttpApi
+            Path: /auth/logout
+            Method: POST
+            PayloadFormatVersion: '2.0'
+        RefreshToken:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref AuthHttpApi
+            Path: /auth/refresh
+            Method: POST
+            PayloadFormatVersion: '2.0'
+
+  AuthServiceSnsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: AuthService.Lambda::AuthService.Lambda.SnsEventHandler::FunctionHandler
+      Runtime: dotnet8
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          ASPNETCORE_ENVIRONMENT: Production
+      Events:
+        UserEvents:
+          Type: SNS
+          Properties:
+            Topic: arn:aws:sns:eu-north-1:960903839195:user-events-dev
+
+Outputs:
+  AuthServiceApiUrl:
+    Description: HTTP API base URL
+    Value: !Sub 'https://${AuthHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  AuthServiceFunctionArn:
+    Description: AuthService Lambda Function ARN
+    Value: !GetAtt AuthServiceFunction.Arn
+  AuthServiceSnsFunctionArn:
+    Description: AuthService SNS Lambda Function ARN
+    Value: !GetAtt AuthServiceSnsFunction.Arn

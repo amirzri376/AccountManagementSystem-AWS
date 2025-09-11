@@ -3,10 +3,14 @@ Transform: AWS::Serverless-2016-10-31
 Description: UserService Lambda Functions for Local Development
 
 Resources:
-  ServerlessHttpApi:
+  UserHttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: dev
+      CorsConfiguration:
+        AllowOrigins: ['*']
+        AllowHeaders: ['*']
+        AllowMethods: ['*']
 
   UserServiceFunction:
     Type: AWS::Serverless::Function
@@ -19,21 +23,106 @@ Resources:
       Environment:
         Variables:
           ASPNETCORE_ENVIRONMENT: Development
-          AWS_REGION: eu-north-1
+          AWS__S3__ProfilePicturesBucket: account-management-profile-pictures-dev
+      Policies:
+        - S3CrudPolicy:
+            BucketName: account-management-profile-pictures-dev
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+                - s3:DeleteObject
+                - s3:PutObjectAcl
+              Resource: 
+                - arn:aws:s3:::account-management-profile-pictures-dev/profile-pictures/*
+            - Effect: Allow
+              Action:
+                - s3:ListBucket
+              Resource: arn:aws:s3:::account-management-profile-pictures-dev
       Events:
-        ApiGateway:
-          Type: Api
+        GetUsers:
+          Type: HttpApi
           Properties:
-            Path: /api/users/register
+            ApiId: !Ref UserHttpApi
+            Path: /api/users/getusers
+            Method: GET
+            PayloadFormatVersion: '2.0'
+        ProfilePictureUploadUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref UserHttpApi
+            Path: /api/users/profile-picture/upload-url
             Method: POST
+            PayloadFormatVersion: '2.0'
+        ProfilePictureDownloadUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref UserHttpApi
+            Path: /api/users/profile-picture/download-url/{userId}/{fileName}
+            Method: GET
+            PayloadFormatVersion: '2.0'
+        ProfilePictureDelete:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref UserHttpApi
+            Path: /api/users/profile-picture/{userId}/{fileName}
+            Method: DELETE
+            PayloadFormatVersion: '2.0'
+        ProfilePictureList:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref UserHttpApi
+            Path: /api/users/profile-picture/list/{userId}
+            Method: GET
+            PayloadFormatVersion: '2.0'
+
+        ProfilePictureCurrent:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref UserHttpApi
+            Path: /api/users/profile-picture/current/{userId}
+            Method: GET
+            PayloadFormatVersion: '2.0'
+        ProfilePictureUpdateUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref UserHttpApi
+            Path: /api/users/profile-picture/update-url/{userId}
+            Method: POST
+            PayloadFormatVersion: '2.0'
+
+  UserServiceSnsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: UserService.Lambda::UserService.Lambda.SnsEventHandler::FunctionHandler
+      Runtime: dotnet8
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          ASPNETCORE_ENVIRONMENT: Production
+      Events:
+        UserEvents:
+          Type: SNS
+          Properties:
+            Topic: arn:aws:sns:eu-north-1:960903839195:user-events-dev
 
 Outputs:
-  ServerlessHttpApi:
-    Description: API Gateway endpoint URL for UserService
-    Value: !Ref ServerlessHttpApi
+  UserHttpApi:
+    Description: HTTP API base URL
+    Value: !Sub 'https://${UserHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
   UserServiceApiUrl:
-    Description: API Gateway endpoint URL for UserService (HttpApi default stage)
-    Value: !Sub 'https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+    Description: HTTP API base URL
+    Value: !Sub 'https://${UserHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
   UserServiceFunctionArn:
     Description: UserService Lambda Function ARN
     Value: !GetAtt UserServiceFunction.Arn
+  UserEventsTopicArn:
+    Description: SNS Topic ARN for User Events
+    Value: arn:aws:sns:eu-north-1:960903839195:user-events-dev
+  UserServiceSnsFunctionArn:
+    Description: UserService SNS Lambda Function ARN
+    Value: !GetAtt UserServiceSnsFunction.Arn

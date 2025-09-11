@@ -1,165 +1,126 @@
 using System.Text.Json;
-using System.Text;
-using System.Net.Http;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
-using AccountManagement.Shared.DTOs;
 using AccountManagement.Shared.Events;
 using UserService.Lambda.Data;
 using UserService.Lambda.Models;
-using UserService.Lambda.Serialization;
 using Microsoft.EntityFrameworkCore;
-using Amazon.SimpleNotificationService;
-using Amazon.SimpleNotificationService.Model;
 
 namespace UserService.Lambda.Services;
 
 public class UserService : IUserService
 {
     private readonly UserDbContext _dbContext;
-    private readonly IAmazonSimpleNotificationService _snsClient;
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly IConfiguration _configuration;
     private readonly ILogger<UserService> _logger;
 
     public UserService(
         UserDbContext dbContext,
-        IAmazonSimpleNotificationService snsClient,
-        IHttpClientFactory httpClientFactory,
-        IConfiguration configuration,
         ILogger<UserService> logger)
     {
         _dbContext = dbContext;
-        _snsClient = snsClient;
-        _httpClientFactory = httpClientFactory;
-        _configuration = configuration;
         _logger = logger;
     }
 
-    public async Task<RegisterResponse> RegisterUserAsync(RegisterRequest request)
+
+    public async Task HandleUserRegisteredEventAsync(string eventData)
     {
-        _logger.LogInformation("Processing registration request");
+        _logger.LogInformation("Received user registration event from AuthService");
 
         try
         {
-            // 1. Check for existing user
-            var conflictResult = await CheckForExistingUser(request);
-            if (conflictResult != null) return conflictResult;
-
-            // 2. Create Okta user
-            var oktaUserId = await CreateOktaUserAsync(request);
-
-            // 3. Save to database
-            var localUser = await SaveUserToDatabase(request, oktaUserId);
-
-            // 4. Publish event
-            await PublishUserRegisteredEvent(localUser);
-
-            return new RegisterResponse
+            var userEvent = JsonSerializer.Deserialize<UserRegisteredEvent>(eventData, new JsonSerializerOptions
             {
-                Success = true,
-                Message = "User registered successfully",
-                UserId = localUser.Id
+                PropertyNameCaseInsensitive = true
+            });
+
+            _logger.LogInformation("Creating user profile for: {Email}", userEvent.Email);
+
+            // 1. Check if user profile already exists
+            var existingUser = await _dbContext.Users
+                .FirstOrDefaultAsync(u => u.Email == userEvent.Email);
+
+            if (existingUser != null)
+            {
+                _logger.LogInformation("User profile already exists for: {Email}", userEvent.Email);
+                return;
+            }
+
+            // 2. Create user profile
+            var user = new User
+            {
+                AuthUserId = userEvent.UserId, // Link to AuthService user
+                Username = userEvent.Username,
+                Email = userEvent.Email,
+                FirstName = userEvent.FirstName,
+                LastName = userEvent.LastName,
+                Role = userEvent.Role,
+                IsActive = true
             };
+
+            _dbContext.Users.Add(user);
+            await _dbContext.SaveChangesAsync();
+
+            _logger.LogInformation("User profile created successfully for: {Email}", userEvent.Email);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unexpected error during user registration");
-            return new RegisterResponse
+            _logger.LogError(ex, "Error handling user registration event from AuthService");
+            throw;
+        }
+    }
+
+    // Old registration methods removed - registration is now handled by AuthService
+
+    public async Task<bool> UpdateProfilePictureUrlAsync(int userId, string profilePictureUrl)
+    {
+        try
+        {
+            _logger.LogInformation("Updating profile picture URL for user {UserId}", userId);
+
+            var user = await _dbContext.Users
+                .FirstOrDefaultAsync(u => u.AuthUserId == userId);
+
+            if (user == null)
             {
-                Success = false,
-                Message = "Registration failed - internal error"
-            };
-        }
-    }
+                _logger.LogWarning("User not found for AuthUserId: {UserId}", userId);
+                return false;
+            }
 
-    private async Task<RegisterResponse?> CheckForExistingUser(RegisterRequest request)
-    {
-        var existingUser = await _dbContext.Users
-            .FirstOrDefaultAsync(u => u.Email == request.Email || u.Username == request.Username);
+            user.ProfilePictureUrl = profilePictureUrl;
+            user.UpdatedAt = DateTime.UtcNow;
 
-        if (existingUser != null)
-        {
-            var conflictMessage = existingUser.Email == request.Email
-                ? "Email already exists"
-                : "Username already exists";
-            return new RegisterResponse
-            {
-                Success = false,
-                Message = conflictMessage
-            };
-        }
-
-        return null;
-    }
-
-    private async Task<string> CreateOktaUserAsync(RegisterRequest request)
-    {
-        var client = _httpClientFactory.CreateClient("Okta");
-
-        var payload = new
-        {
-            profile = new { firstName = request.FirstName, lastName = request.LastName, email = request.Email, login = request.Email },
-            credentials = new { password = new { value = request.Password } }
-        };
-
-        var json = JsonSerializer.Serialize(payload);
-        using var httpContent = new StringContent(json, Encoding.UTF8, "application/json");
-        using var response = await client.PostAsync("/api/v1/users?activate=true", httpContent);
-        var body = await response.Content.ReadAsStringAsync();
-
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new InvalidOperationException($"Okta API error: {body}");
-        }
-
-        using var jsonDoc = JsonDocument.Parse(body);
-        if (!jsonDoc.RootElement.TryGetProperty("id", out var idProp))
-            throw new InvalidOperationException("Okta response missing user id");
-
-        return idProp.GetString()!;
-    }
-
-    private async Task<User> SaveUserToDatabase(RegisterRequest request, string oktaUserId)
-    {
-        var localUser = new User
-        {
-            OktaUserId = oktaUserId,
-            Username = request.Username,
-            Email = request.Email,
-            Role = "User"
-        };
-
-        var strategy = _dbContext.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async () =>
-        {
-            _dbContext.Users.Add(localUser);
             await _dbContext.SaveChangesAsync();
-        });
 
-        return localUser;
+            _logger.LogInformation("Profile picture URL updated successfully for user {UserId}", userId);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating profile picture URL for user {UserId}", userId);
+            return false;
+        }
     }
 
-    private async Task PublishUserRegisteredEvent(User user)
+    public async Task<string?> GetProfilePictureUrlAsync(int userId)
     {
-        var userEvent = new UserRegisteredEvent
+        try
         {
-            UserId = user.Id,
-            OktaUserId = user.OktaUserId,
-            Email = user.Email,
-            Username = user.Username,
-            Role = user.Role,
-            Source = "UserService"
-        };
+            _logger.LogInformation("Getting profile picture URL for user {UserId}", userId);
 
-        var topicArn = _configuration["AWS:SNS:UserEventsTopicArn"];
-        var publishRequest = new PublishRequest
+            var user = await _dbContext.Users
+                .FirstOrDefaultAsync(u => u.AuthUserId == userId);
+
+            if (user == null)
+            {
+                _logger.LogWarning("User not found for AuthUserId: {UserId}", userId);
+                return null;
+            }
+
+            return user.ProfilePictureUrl;
+        }
+        catch (Exception ex)
         {
-            TopicArn = topicArn,
-            Message = JsonSerializer.Serialize(userEvent, ApiJsonContext.Default.UserRegisteredEvent),
-            Subject = "User Registration Event"
-        };
-
-        await _snsClient.PublishAsync(publishRequest);
+            _logger.LogError(ex, "Error getting profile picture URL for user {UserId}", userId);
+            return null;
+        }
     }
 }
